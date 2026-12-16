@@ -283,8 +283,10 @@ def humanize_seconds(
     secs = float(format(float(secs), ".2f"))
     for unit, divider, formatter in TIME_UNITS:
         if secs >= divider:
-            w = secs / float(divider)
-            return f"{prefix}{sep}{formatter(w)} {pluralize(int(w), unit)}{suffix}"
+            w = formatter(secs / float(divider))
+            # singular only when the number shown is one, not 1.50 etc.
+            n = 1 if float(w) == 1 else 2
+            return f"{prefix}{sep}{w} {pluralize(n, unit)}{suffix}"
     if microseconds and secs > 0.0:
         return f"{prefix}{sep}{secs:.2f} seconds{suffix}"
     return now
