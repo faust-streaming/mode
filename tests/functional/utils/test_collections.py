@@ -213,6 +213,15 @@ class test_FastUserSet:
         assert (d ^ {2, 3, 4, 5}) == {1, 4, 5}
         assert ({2, 3, 4, 5} ^ d) == {1, 4, 5}
 
+    def test_rxor_iterables(self, d):
+        d.update({1, 2, 3})
+        assert ([2, 2, 4] ^ d) == {1, 3, 4}
+        assert (iter([2, 4]) ^ d) == {1, 3, 4}
+        result = frozenset({2, 4}) ^ d
+        assert result == {1, 3, 4}
+        assert isinstance(result, set)
+        assert d == {1, 2, 3}
+
     @pytest.mark.skipif(
         platform.python_implementation() == "PyPy",
         reason="__sizeof__ not supported on PyPy",

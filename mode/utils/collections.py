@@ -315,8 +315,12 @@ class FastUserSet(MutableSet[T]):
     def __rsub__(self, other: Set[T]) -> MutableSet[T]:
         return cast(MutableSet, other.__rsub__(self.data))  # type: ignore
 
-    def __rxor__(self, other: Set[T]) -> MutableSet[T]:
-        return cast(MutableSet, other.__rxor__(self.data))  # type: ignore
+    def __rxor__(self, other: Iterable[_S]) -> Set[Union[T, _S]]:
+        if isinstance(other, Set):
+            return cast(
+                Set[Union[T, _S]], cast(Any, other).__rxor__(self.data)
+            )
+        return set(other).symmetric_difference(self.data)
 
     def __sizeof__(self) -> int:
         return self.data.__sizeof__()
