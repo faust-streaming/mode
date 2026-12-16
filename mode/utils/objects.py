@@ -544,7 +544,7 @@ def iter_mro_reversed(cls: type, stop: type) -> Iterable[type]:
 
 def remove_optional(typ: type) -> type:
     _, typ = _remove_optional(typ)
-    return typ
+    return cast(type, typ)
 
 
 def is_union(typ: type) -> bool:
