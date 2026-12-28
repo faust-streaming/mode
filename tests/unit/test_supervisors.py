@@ -109,6 +109,24 @@ class test_SupervisorStrategy:
         sup.log.warning.assert_called_once()
 
     @pytest.mark.asyncio
+    async def test_restart_service__max_restarts_over(self, *, service):
+        service.restart = AsyncMock()
+        sup = SupervisorStrategy(service, max_restarts=3, over=60.0)
+        for _ in range(3):
+            await sup.restart_service(service)
+        with pytest.raises(SystemExit):
+            await sup.restart_service(service)
+        assert service.restart.await_count == 3
+
+    @pytest.mark.asyncio
+    async def test_restart_service__services_crash_together(self, *, service):
+        service.restart = AsyncMock()
+        sup = SupervisorStrategy(service)
+        for _ in range(10):
+            await sup.restart_service(service)
+        assert service.restart.await_count == 10
+
+    @pytest.mark.asyncio
     async def test_restart_service__replacement(self, *, sup):
         sup._bucket = AsyncMock()
         s1 = Mock(name="s1")
