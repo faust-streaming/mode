@@ -153,7 +153,14 @@ class Bucket(AbstractAsyncContextManager):
             if self.raises:
                 raise self.raises()
             expected_time = self.expected_time()
-            await asyncio.sleep(expected_time)
+            # Take the token before waiting for it, so that the next
+            # caller has to wait for the token after this one.
+            self._tokens -= 1
+            try:
+                await asyncio.sleep(expected_time)
+            except BaseException:
+                self._tokens += 1
+                raise
         return self
 
     async def __aexit__(

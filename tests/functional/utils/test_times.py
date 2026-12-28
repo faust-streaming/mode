@@ -71,6 +71,43 @@ async def test_rate_limit():
 
 
 @pytest.mark.asyncio
+async def test_rate_limit__takes_a_token_after_waiting():
+    time_start = TIME_MONOTONIC()
+    bucket = rate_limit(20, 1.0)
+    for _ in range(11):
+        async with bucket:
+            pass
+    # The first token is there already, the other ten take 1/20 second each.
+    assert TIME_MONOTONIC() - time_start > 0.45
+
+
+@pytest.mark.asyncio
+async def test_rate_limit__concurrent():
+    time_start = TIME_MONOTONIC()
+    bucket = rate_limit(20, 1.0)
+
+    async def enter():
+        async with bucket:
+            return TIME_MONOTONIC() - time_start
+
+    entered = await asyncio.gather(*[enter() for _ in range(11)])
+    assert entered == sorted(entered)
+    assert entered[-1] > 0.45
+
+
+@pytest.mark.asyncio
+async def test_rate_limit__cancelled_while_waiting():
+    bucket = rate_limit(1, 1.0)
+    async with bucket:
+        pass
+    for _ in range(5):
+        with pytest.raises(asyncio.TimeoutError):
+            await asyncio.wait_for(bucket.__aenter__(), timeout=0.01)
+    # Whoever gave up does not take a token.
+    assert bucket.expected_time() <= 1.0
+
+
+@pytest.mark.asyncio
 async def test_pour():
     bucket = rate_limit(10, 1.0, raises=None)
     for _x in range(10):
