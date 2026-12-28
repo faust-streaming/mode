@@ -315,8 +315,11 @@ class FastUserSet(MutableSet[T]):
     def __rsub__(self, other: Set[T]) -> MutableSet[T]:
         return cast(MutableSet, other.__rsub__(self.data))  # type: ignore
 
-    def __rxor__(self, other: Set[T]) -> MutableSet[T]:
-        return cast(MutableSet, other.__rxor__(self.data))  # type: ignore
+    def __rxor__(self, other: Iterable[_S]) -> Set[Union[T, _S]]:
+        # `symmetric_difference` accepts any iterable and returns a mutable
+        # set regardless of operand type; PyPy's frozenset reflected XOR
+        # returns a frozenset, while CPython's returns a set.
+        return set(other).symmetric_difference(self.data)
 
     def __sizeof__(self) -> int:
         return self.data.__sizeof__()
