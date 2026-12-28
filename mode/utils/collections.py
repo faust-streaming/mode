@@ -695,6 +695,11 @@ class ManagedUserSet(FastUserSet[T]):
             self.on_discard(element)
             self.data.discard(element)
 
+    def remove(self, element: T) -> None:
+        if element not in self.data:
+            raise KeyError(element)
+        self.discard(element)
+
     def pop(self) -> T:
         element = self.data.pop()
         self.on_discard(element)
@@ -729,26 +734,26 @@ class ManagedUserSet(FastUserSet[T]):
         return self
 
     def difference_update(self, other: _Setlike[T]) -> None:
-        data = cast(set, self.data)
+        data, other = cast(set, self.data), set(other)
         self.on_change(added=set(), removed=data.intersection(other))
         data.difference_update(other)
 
     def intersection_update(self, other: _Setlike[T]) -> None:
-        data = cast(set, self.data)
+        data, other = cast(set, self.data), set(other)
         self.on_change(added=set(), removed=cast(set, self).difference(other))
         data.intersection_update(other)
 
     def symmetric_difference_update(self, other: _Setlike[T]) -> None:
-        data = cast(set, self.data)
+        data, other = cast(set, self.data), set(other)
         self.on_change(
-            added=cast(set, other).difference(self.data),
-            removed=data.intersection(other),
+            added=other.difference(self.data), removed=data.intersection(other)
         )
         data.symmetric_difference_update(other)
 
     def update(self, other: _Setlike[T]) -> None:
         # union update
-        self.on_change(added=cast(set, other).difference(self), removed=set())
+        other = set(other)
+        self.on_change(added=other.difference(self), removed=set())
         cast(set, self.data).update(other)
 
 
@@ -784,12 +789,10 @@ class ManagedUserDict(FastUserDict[KT, VT]):
         del self.data[key]
 
     def update(self, *args: Any, **kwargs: Any) -> None:
-        for d in args:
-            for key, value in d.items():
-                self.on_key_set(key, value)
-        for key, value in kwargs.items():
-            self.on_key_set(cast(KT, key), value)
-        self.data.update(*args, **kwargs)
+        data = dict(*args, **kwargs)
+        for key, value in data.items():
+            self.on_key_set(key, value)
+        self.data.update(data)
 
     def clear(self) -> None:
         self.on_clear()
