@@ -61,7 +61,12 @@ class SupervisorStrategy(Service, SupervisorStrategyT):
         self.max_restarts = want_seconds(max_restarts)
         self.over = want_seconds(over)
         self.raises = raises
-        self._bucket = rate_limit(self.max_restarts, self.over, raises=raises)
+        self._bucket = rate_limit(
+            self.max_restarts,
+            self.over,
+            capacity=self.max_restarts,
+            raises=raises,
+        )
         self._services = list(services or [])
         self.replacement = replacement
         self._please_wakeup = None

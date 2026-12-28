@@ -1,6 +1,7 @@
 import asyncio
 from datetime import timedelta
 from time import monotonic
+from unittest.mock import patch
 
 import pytest
 
@@ -56,6 +57,40 @@ def test_Bucket():
     Bucket.__post_init__(bucket)
     bucket._last_pour = monotonic() + 100
     assert bucket.tokens
+
+
+@pytest.mark.parametrize(
+    "kwargs,fill_rate,capacity",
+    [
+        ({}, 5.0, 1),
+        ({"fill_rate": 3}, 3.0, 1),
+        ({"capacity": 4}, 5.0, 4),
+        ({"fill_rate": "6/m", "capacity": 2}, 0.1, 2),
+    ],
+)
+def test_rate_limit__over(kwargs, fill_rate, capacity):
+    with patch("mode.utils.times.TIME_MONOTONIC") as now:
+        now.return_value = 0.0
+        bucket = rate_limit(10, over=2.0, **kwargs)
+        assert bucket.fill_rate == fill_rate
+        # Pours what it holds, and then one token every 1/fill_rate seconds.
+        assert [bucket.pour() for _ in range(capacity + 1)].count(True) == (
+            capacity
+        )
+        now.return_value = 1.01 / fill_rate
+        assert bucket.pour()
+        assert not bucket.pour()
+
+
+def test_TokenBucket__does_not_fill_up_while_full():
+    with patch("mode.utils.times.TIME_MONOTONIC") as now:
+        now.return_value = 0.0
+        bucket = TokenBucket(10, 1.0)
+        now.return_value = 60.0
+        assert bucket.pour()
+        assert not bucket.pour()
+        now.return_value = 60.1
+        assert bucket.pour()
 
 
 @pytest.mark.asyncio

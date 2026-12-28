@@ -109,8 +109,10 @@ class Bucket(AbstractAsyncContextManager):
     """
 
     rate: float
+    over: float
     capacity: float
 
+    _fill_rate: Optional[float]
     _tokens: float
 
     def __init__(
@@ -124,7 +126,12 @@ class Bucket(AbstractAsyncContextManager):
         loop: Optional[asyncio.AbstractEventLoop] = None,
     ) -> None:
         self.rate = want_seconds(rate)
-        self.capacity = want_seconds(over)
+        self.over = want_seconds(over)
+        self._fill_rate = (
+            None if fill_rate is None else want_seconds(fill_rate)
+        )
+        #: How many tokens the bucket holds, and so can pour at once.
+        self.capacity = 1.0 if capacity is None else want_seconds(capacity)
         self.raises = raises
         self.loop = loop
         self._tokens = self.capacity
@@ -144,9 +151,11 @@ class Bucket(AbstractAsyncContextManager):
 
     @property
     def fill_rate(self) -> float:
-        #: Defaults to rate! If you want the bucket to fill up
-        #: faster/slower, then just override this.
-        return self.rate
+        #: Tokens per second, defaults to rate/over! If you want the bucket
+        #: to fill up faster/slower, then pass `fill_rate` or override this.
+        if self._fill_rate is not None:
+            return self._fill_rate
+        return self.rate / self.over
 
     async def __aenter__(self) -> "Bucket":
         if not self.pour():
@@ -196,7 +205,9 @@ class TokenBucket(Bucket):
         if self._tokens < self.capacity:
             delta = self.fill_rate * (now - self._last_pour)
             self._tokens = min(self.capacity, self._tokens + delta)
-            self._last_pour = now
+        # Also when the bucket is full, or it would fill up again right after
+        # pouring with the tokens for the time that it was full.
+        self._last_pour = now
         return self._tokens
 
 
@@ -231,11 +242,20 @@ def rate_limit(
     over: Seconds = 1.0,
     *,
     bucket_type: type[Bucket] = TokenBucket,
+    fill_rate: Optional[Seconds] = None,
+    capacity: Optional[Seconds] = None,
     raises: Optional[type[BaseException]] = None,
     loop: Optional[asyncio.AbstractEventLoop] = None,
 ) -> Bucket:
     """Create rate limiting manager."""
-    return bucket_type(rate, over, raises=raises, loop=loop)
+    return bucket_type(
+        rate,
+        over,
+        fill_rate=fill_rate,
+        capacity=capacity,
+        raises=raises,
+        loop=loop,
+    )
 
 
 @singledispatch
