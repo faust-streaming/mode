@@ -389,6 +389,11 @@ class test_ManagedUserDict:
         d.update({"a": 1, "b": 2, "c": 3})
         d.key_set.assert_has_calls([call("a", 1), call("b", 2), call("c", 3)])
 
+    def test_update__pairs(self, d):
+        d.update([("a", 1), ("b", 2)], c=3)
+        assert d == {"a": 1, "b": 2, "c": 3}
+        d.key_set.assert_has_calls([call("a", 1), call("b", 2), call("c", 3)])
+
     def test_update__kwargs(self, d):
         d.update(a=1, b=2, c=3)
         d.key_set.assert_has_calls([call("a", 1), call("b", 2), call("c", 3)])
@@ -456,6 +461,15 @@ class test_ManagedUserSet:
         s.discard("foo")
         assert s.on_discard_mock.call_count == 1
         assert s == set()
+
+    def test_remove(self, *, s):
+        s.add("foo")
+        s.remove("foo")
+        s.on_discard_mock.assert_called_once_with("foo")
+        assert s == set()
+        with pytest.raises(KeyError):
+            s.remove("foo")
+        assert s.on_discard_mock.call_count == 1
 
     def test_clear(self, *, s):
         s.raw_update({"foo", "bar", "baz"})
@@ -529,6 +543,24 @@ class test_ManagedUserSet:
         s.on_change_mock.assert_called_once_with(
             added={4, 5, 6}, removed=set()
         )
+
+    @pytest.mark.parametrize("iterable", [list, iter])
+    @pytest.mark.parametrize(
+        "method,expected,added,removed",
+        [
+            ("update", {1, 2, 3, 4}, {4}, set()),
+            ("difference_update", {1, 2}, set(), {3}),
+            ("intersection_update", {3}, set(), {1, 2}),
+            ("symmetric_difference_update", {1, 2, 4}, {4}, {3}),
+        ],
+    )
+    def test_updates_from_iterables(
+        self, iterable, method, expected, added, removed, *, s
+    ):
+        s.raw_update({1, 2, 3})
+        getattr(s, method)(iterable([3, 4]))
+        assert s == expected
+        s.on_change_mock.assert_called_once_with(added=added, removed=removed)
 
 
 class test_LRUCache:
