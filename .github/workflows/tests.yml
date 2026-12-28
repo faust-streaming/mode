@@ -16,6 +16,9 @@ jobs:
   tests:
     name: "Run tests with Python ${{ matrix.python-version }}"
     runs-on: "ubuntu-latest"
+    permissions:
+      contents: read
+      id-token: write
 
     # The suite takes about a minute; the slowest leg (PyPy) about three.
     # Without a limit here a job that stops making progress -- a wedged
@@ -104,7 +107,7 @@ jobs:
       - name: Enforce coverage
         uses: codecov/codecov-action@v4
         with:
-            token: ${{ secrets.CODECOV_TOKEN }}
+            use_oidc: true
 
   check:  # This job does nothing and is only used for the branch protection
     name: ✅ Ensure the required checks passing
