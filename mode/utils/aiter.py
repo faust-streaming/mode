@@ -168,7 +168,7 @@ async def aslice(ait: AsyncIterator[T], *slice_args: int) -> AsyncIterator[T]:
     """Extract slice from async generator."""
     s = slice(*slice_args)
     start = s.start or 0
-    stop = s.stop or sys.maxsize
+    stop = sys.maxsize if s.stop is None else s.stop
     step = s.step or 1
     it = iter(range(start, stop, step))
     try:
