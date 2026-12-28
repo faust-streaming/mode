@@ -56,6 +56,8 @@ def test_arange__requires_stop():
 async def test_aslice():
     assert await alist(aslice(arange(100), 10)) == list(range(10))
     assert await alist(aslice(arange(100), 10, 20)) == list(range(10, 20))
+    assert await alist(aslice(arange(100), 95, None)) == list(range(95, 100))
+    assert await alist(aslice(arange(100), 0)) == []
 
 
 @pytest.mark.asyncio
@@ -65,6 +67,7 @@ async def test_aslice():
         (11, 2, [[0, 1], [2, 3], [4, 5], [6, 7], [8, 9], [10]]),
         (11, 3, [[0, 1, 2], [3, 4, 5], [6, 7, 8], [9, 10]]),
         (10, 2, [[0, 1], [2, 3], [4, 5], [6, 7], [8, 9]]),
+        (3, 1, [[0], [1], [2]]),
     ],
 )
 async def test_chunks(range_n, n, expected):
