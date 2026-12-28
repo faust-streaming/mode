@@ -57,6 +57,44 @@ class test_FlowControlQueue:
         assert await queue.get() == 2
 
     @pytest.mark.asyncio
+    async def test_clear__wakes_up_waiting_putters(self):
+        flow_control = FlowControlEvent(initially_suspended=False)
+        queue = FlowControlQueue(
+            maxsize=2, clear_on_resume=True, flow_control=flow_control
+        )
+
+        async def produce():
+            for i in range(6):
+                await queue.put(i)
+
+        producers = asyncio.gather(produce(), produce())
+        await asyncio.sleep(0)
+        assert queue.full()
+        flow_control.suspend()
+        flow_control.resume()
+        assert queue.empty()
+
+        # The other items still arrive.
+        for _ in range(10):
+            await asyncio.wait_for(queue.get(), timeout=5.0)
+        await producers
+        assert queue.empty()
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("cls", [FlowControlQueue, ThrowableQueue])
+    async def test_clear__finishes_dropped_items(self, cls):
+        queue = cls(flow_control=FlowControlEvent(initially_suspended=False))
+        await queue.put(1)
+        await queue.put(2)
+        assert await queue.get() == 1
+        queue.clear()
+        with pytest.raises(asyncio.TimeoutError):
+            # The first item is still being processed.
+            await asyncio.wait_for(queue.join(), timeout=0.01)
+        queue.task_done()
+        await asyncio.wait_for(queue.join(), timeout=5.0)
+
+    @pytest.mark.asyncio
     async def test_suspend_resume__initially_suspended(self):
         flow_control = FlowControlEvent(initially_suspended=True)
         queue = FlowControlQueue(flow_control=flow_control)

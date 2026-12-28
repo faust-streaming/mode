@@ -140,8 +140,18 @@ class FlowControlQueue(asyncio.Queue, Generic[_T]):
         self._pending_pressure_drop_callbacks = set()
         super().__init__(maxsize, **kwargs)
 
+    @no_type_check
     def clear(self) -> None:
-        self._queue.clear()  # type: ignore
+        dropped = self.qsize()
+        self._queue.clear()
+        # Otherwise only getting an item wakes up a producer
+        # that is waiting for a free slot.
+        for _ in range(dropped):
+            self._wakeup_next(self._putters)
+        # Nobody calls `task_done` for the dropped items.
+        self._unfinished_tasks = max(self._unfinished_tasks - dropped, 0)
+        if not self._unfinished_tasks:
+            self._finished.set()
 
     def put_nowait_enhanced(
         self,
@@ -238,11 +248,11 @@ class ThrowableQueue(FlowControlQueue[_T]):
         return super().empty() and not self._errors
 
     def clear(self) -> None:
-        self._queue.clear()  # type: ignore
-        self._errors.clear()
         for putter in self._putters:
             putter.cancel()
         self._putters.clear()
+        super().clear()
+        self._errors.clear()
 
     def get_nowait(self) -> _T:
         if self._errors:
