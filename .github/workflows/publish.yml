@@ -10,6 +10,9 @@ on:
   # files missing on PyPI for that version (skip-existing keeps the rest).
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     name: Build distributable files
